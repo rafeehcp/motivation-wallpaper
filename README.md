@@ -62,6 +62,26 @@ $app = Join-Path $env:LOCALAPPDATA 'MotivationWallpaper'
 
 Previews print the output folder; open its `preview.html`. Demo text is a synthetic layout example, not Jev approved. Uninstall retains downloaded images, history, API keys, and the current wallpaper. Restore before uninstall if desired. For a custom installation, pass the same `-InstallDirectory` to uninstall.
 
+### Desktop right-click menu (optional)
+
+On Windows 11, [`contextmenu/`](contextmenu) adds **New wallpaper** to the desktop's right-click menu. Clicking it runs the same manual update as the Settings button, with no console window. It is not part of setup or releases. Build it from a clone after installing the app.
+
+Windows 11's modern menu only lists commands registered by a packaged app. Classic registry verbs (`HKCU\Software\Classes\DesktopBackground\Shell`) appear only under **Shift + right-click**. The folder therefore uses a *sparse package*:
+
+- `MenuCommand.cpp` is an `IExplorerCommand` COM DLL. It shows **New wallpaper** only when the clicked folder is the desktop and starts `NewWallpaper.exe`.
+- `NewWallpaper.cpp` runs `SetMotivationWallpaper.ps1` from the default install directory without a window.
+- `AppxManifest.xml` registers the DLL for `Directory\Background` through `windows.fileExplorerContextMenus`. Its `AllowExternalContent` lets the package point at files outside `WindowsApps`.
+- `Build-ContextMenu.ps1` compiles both files and copies them to `%LOCALAPPDATA%\MotivationWallpaperMenu`. It then packs a manifest-only MSIX and signs it with a self-signed `CN=MotivationWallpaperMenu` certificate. Finally it registers the package with `Add-AppxPackage -ExternalLocation`.
+
+Requirements: Visual Studio Build Tools with the C++ workload and the Windows 10/11 SDK (for `makeappx` and `signtool`).
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\contextmenu\Build-ContextMenu.ps1             # build and install
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\contextmenu\Build-ContextMenu.ps1 -Uninstall  # remove package and files
+```
+
+The first build shows one administrator prompt to add the certificate to `LocalMachine\TrustedPeople`. Windows requires this to install a self-signed package. Later builds reuse the certificate. The command may first appear under **App extensions**; use **Customize menu** to move it to the top level. `-Uninstall` leaves the trusted certificate in place. Remove it with `certlm.msc` if you no longer need it. Adding the verb to `HKCU\Software\Classes\DesktopBackground\Shell` is simpler but shows it only in the Shift menu. In that case run `conhost.exe --headless powershell.exe ... -File SetMotivationWallpaper.ps1` to avoid a console flash.
+
 ## Wallpaper settings
 
 Open **Wallpaper Settings** from the desktop or the Start menu. It has four saved settings:
